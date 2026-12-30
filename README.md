@@ -20,19 +20,20 @@ Blackwell-compliant **NVFP4 (`W4A16`) mixed-precision quantization** and **fused
 
 ---
 
-## Same-Methodology Benchmarks (NVIDIA DGX Spark / GB10 `sm_121a`, 128 GB Unified LPDDR5x, `273 GB/s`)
+## Same-Methodology Benchmarks (Clean Dedicated NVIDIA DGX Spark / GB10 `sm_121a`)
 
-Measured on a single dedicated GB10 (`torch 2.16.0+cu132`, `triton 3.9.0`, `transformers 5.2.0`, `mode=ar`, `sampling=greedy`):
+Measured on a dedicated idle NVIDIA GB10 (`aarch64`, 128 GB unified LPDDR5x, `273 GB/s`, `0` competing GPU processes, `torch 2.16.0+cu132`, `triton 3.9.0`, `transformers 5.2.0`, identical 16 kHz input WAVs, `seed=43`, `mode=ar`, `sampling=greedy`):
 
-| Metric | Original BF16 (`inclusionAI/LLaDA3.0-Live`) | **NVFP4 Mixed-Precision (`W4A16`)** | Improvement |
+| Metric | Original BF16 (`inclusionAI/LLaDA3.0-Live`) | **Offline NVFP4 (`W4A16`)** | Improvement |
 | :--- | :---: | :---: | :---: |
 | **Total Checkpoint Size** | `20.58 GiB` | **`8.85 GiB`** (`6.61` Thinker + `2.24` Talker, `0` underflow) | **-57.0%** (`-11.73 GiB`) |
-| **Total GPU Allocation** | `26.38 GiB` | **`9.91 GiB`** (`6.63` Thinker + `3.28` Talker) | **-62.4%** (`-16.47 GiB`) |
-| **Cold Load Time** | `124.2 s` | **`40.8 s`** | **`3.0×` faster** |
-| **Thinker 400ms Step (`ar`)** | Mean `126.3 ms` (`RTF 0.316`) · `P95 173.2 ms` | **Mean `72.8–80.0 ms` (`RTF 0.182–0.200`) · `P95 132.3 ms` · `0` late** | **`1.6–1.74×` faster** |
-| **Talker 80ms Frame (24 kHz)** | Mean `52.1 ms` (`RTF 0.653`) · `P95 55.0 ms` | **Mean `30.5 ms` (`RTF 0.382`) · `P95 32.5 ms`** | **`1.71×` faster** |
+| **Steady GPU Allocation** | `26.32 GiB` (`15.91` + `10.41`) | **`9.91 GiB`** (`6.63` + `3.28`) | **-62.4%** (`-16.41 GiB`) |
+| **Peak GPU Allocation** | `26.75 GiB` | **`14.47 GiB`** | **-45.9%** (`-12.28 GiB`) |
+| **Cold Load Time** | `109.83 s` | **`45.37 s`** | **`2.42×` faster** |
+| **Thinker 400ms Step (`ar`, 52 steps)** | Mean `101.5 ms` · `P50 79.3 ms` · `P95 164.7 ms` (`RTF 0.254`) | **Mean `87.1 ms` · `P50 64.2 ms` · `P95 139.4 ms` (`RTF 0.218`) · `0` late** | **`1.24×` faster (`P50`)** |
+| **Talker 80ms Frame (`231` frames / `18.48s`)** | `P50 51.8 ms` · `P95 54.7 ms` · `RTF 0.649` | **`P50 31.7 ms` · `P95 34.8 ms` · Steady `RTF 0.396`** | **`1.63×` faster (`P50`)** |
 | **Duplex Protocol Errors** | `0` | **`0`** | **Lossless** |
-| **ASR Round-Trip Fidelity** | Baseline | **100% character-for-character identical (`Qwen3-ASR-0.6B`)** | **Lossless** |
+| **18.48s Bilingual ASR Round-Trip** | `231` frames · baseline | **`231` frames · 100% character- & punctuation-identical (`Qwen3-ASR-0.6B`)** | **Lossless** |
 
 > **Why `mode=ar` is recommended for NVFP4**: On the fused single-token Triton MoE kernel (`DIRECT=True`, 8 active experts), `ar` (`tokens=1`) achieves `~72.8 ms` steady-state latency (`RTF 0.182`), whereas `self_spec` (`tokens=8`) falls back to the multi-token MoE path and is slower on memory-bandwidth-bound `batch=1` GPUs.
 
