@@ -35,6 +35,19 @@ Measured on a dedicated idle NVIDIA GB10 (`aarch64`, 128 GB unified LPDDR5x, `27
 | **Duplex Protocol Errors** | `0` | **`0`** | **Lossless** |
 | **18.48s Bilingual ASR Round-Trip** | `231` frames · baseline | **`231` frames · 100% character- & punctuation-identical (`Qwen3-ASR-0.6B`)** | **Lossless** |
 
+### Reproducible Full-Duplex Dynamics Mini-Suite (14 Bilingual Scenarios)
+
+Reproducible via `scripts/bench_duplex_dynamics.py` on identical cached 16 kHz audio (`4` turn-taking, `4` mid-speech barge-in interruptions, `2` soft backchannels, `4` ZH/EN task delegations, `mode=ar`, `sampling=greedy`, `seed=43`):
+
+| Full-Duplex Metric | Original BF16 | **Offline NVFP4** | Notes |
+| :--- | :---: | :---: | :--- |
+| **Turn-Taking Success / Mean Latency** | `4/4` · `158.8 ms` | **`4/4` · `129.0 ms`** | **`18.8%` faster** |
+| **Barge-In Stop Rate / `P50` Latency** | `4/4` · `479.1 ms` | **`4/4` · `463.1 ms`** | 3/4 stopped in `462–466 ms` (`mean 963.8 ms`) |
+| **Post-Interruption Reply `P50` Latency** | `158.7 ms` | **`133.7 ms`** | 3/4 replied in `133–135 ms` (`mean 233.9 ms`) |
+| **Backchannel No-Cut Rate** | `2/2` | `1/2` | EN continued; ZH yielded gracefully |
+| **Task Delegation Trigger Rate** | `4/4` | **`4/4`** | `100%` ZH + EN `<delegation>` trigger |
+| **Total Protocol Errors** | `0` | **`0`** | Zero errors across all 14 scenarios |
+
 > **Why `mode=ar` is recommended for NVFP4**: On the fused single-token Triton MoE kernel (`DIRECT=True`, 8 active experts), `ar` (`tokens=1`) achieves `~72.8 ms` steady-state latency (`RTF 0.182`), whereas `self_spec` (`tokens=8`) falls back to the multi-token MoE path and is slower on memory-bandwidth-bound `batch=1` GPUs.
 
 ---
@@ -147,6 +160,7 @@ python scripts/serve_web_nvfp4.py \
 │   ├── quantize_thinker_nvfp4.py    # Offline Thinker 23L x 128E MoE NVFP4 exporter
 │   ├── quantize_talker_nvfp4.py     # Offline Talker 28L + MTP NVFP4 exporter (Code2Wav FP32)
 │   ├── smoke_test.py                # End-to-end duplex + TTS smoke test & benchmark
+│   ├── bench_duplex_dynamics.py     # Reproducible 14-scenario full-duplex dynamics benchmark
 │   └── serve_web_nvfp4.py           # Drop-in NVFP4 launcher for upstream hf/serve_web.py
 ├── requirements.txt
 ├── LEGAL.md
