@@ -22,9 +22,9 @@ def is_talker_quant_target(name: str, tensor: torch.Tensor) -> bool:
     base = name[: -len(".weight")]
     if any(k in base for k in ("speech_decoder", "head", "embedding", "norm", "feedback")):
         return False
-    if base.startswith("model.layers."):
+    if base.startswith("talker.model.layers.") or base.startswith("model.layers."):
         return True
-    if "shared." in base or "residual." in base:
+    if base.startswith("mtp.shared.") or base.startswith("mtp.residual."):
         return True
     return False
 
@@ -92,7 +92,7 @@ def main():
             "group_size": 16,
             "scale_dtype": "float8_e4m3fn",
             "global_scale_kind": "reciprocal",
-            "targets": ["model.layers.*", "*shared.*", "*residual.*"],
+            "targets": ["talker.model.layers.*", "mtp.shared.*", "mtp.residual.*"],
             "ignore": ["*speech_decoder*", "*head*", "*embedding*", "*norm*", "*feedback*"],
         },
     }

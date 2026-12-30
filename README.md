@@ -4,7 +4,7 @@ Blackwell-compliant **NVFP4 (`W4A16`) mixed-precision quantization** and **fused
 
 > **Upstream Model**: [`inclusionAI/LLaDA3.0-Live`](https://huggingface.co/inclusionAI/LLaDA3.0-Live) (Apache-2.0)  
 > **Upstream Repo**: [`inclusionAI/LLaDA3.0-Live`](https://github.com/inclusionAI/LLaDA3.0-Live) (Apache-2.0)  
-> **Quantized Weights (HF)**: `OctoNodeAI/LLaDA3.0-Live-NVFP4` *(coming soon)*  
+> **Quantized Weights (HF)**: [`OctoNodeAI/LLaDA3.0-Live-NVFP4`](https://huggingface.co/OctoNodeAI/LLaDA3.0-Live-NVFP4)  
 > **License**: Apache-2.0 (see [LEGAL.md](LEGAL.md))
 
 ---
@@ -26,11 +26,11 @@ Measured on a single dedicated GB10 (`torch 2.16.0+cu132`, `triton 3.9.0`, `tran
 
 | Metric | Original BF16 (`inclusionAI/LLaDA3.0-Live`) | **NVFP4 Mixed-Precision (`W4A16`)** | Improvement |
 | :--- | :---: | :---: | :---: |
-| **Thinker Checkpoint Size** | `15.91 GiB` | **`6.61 GiB`** (`8,832` quantized / `1,030` preserved / `0` underflow) | **-58.4%** (`-9.30 GiB`) |
-| **Total GPU Allocation** | `26.38 GiB` | **`11.36 GiB`** *(Thinker `6.63` + Talker `4.70`)* | **-57.0%** (`-15.02 GiB`) |
-| **Cold Load Time** | `124.2 s` | **`30.9 s`** | **`4.0×` faster** |
-| **Thinker 400ms Step (`ar`)** | Mean `126.3 ms` (`RTF 0.316`) · `P95 173.2 ms` | **Mean `72.8 ms` (`RTF 0.182`) · `P95 135.4 ms` · `0/29` late** | **`1.74×` faster** |
-| **Talker 80ms Frame (24 kHz)** | Mean `52.1 ms` (`RTF 0.653`) · `P95 55.0 ms` | **Mean `31.1 ms` (`RTF 0.390`) · `P95 32.9 ms` · `Max 36.4 ms`** | **`1.68×` faster** |
+| **Total Checkpoint Size** | `20.58 GiB` | **`8.85 GiB`** (`6.61` Thinker + `2.24` Talker, `0` underflow) | **-57.0%** (`-11.73 GiB`) |
+| **Total GPU Allocation** | `26.38 GiB` | **`9.91 GiB`** (`6.63` Thinker + `3.28` Talker) | **-62.4%** (`-16.47 GiB`) |
+| **Cold Load Time** | `124.2 s` | **`40.8 s`** | **`3.0×` faster** |
+| **Thinker 400ms Step (`ar`)** | Mean `126.3 ms` (`RTF 0.316`) · `P95 173.2 ms` | **Mean `72.8–80.0 ms` (`RTF 0.182–0.200`) · `P95 132.3 ms` · `0` late** | **`1.6–1.74×` faster** |
+| **Talker 80ms Frame (24 kHz)** | Mean `52.1 ms` (`RTF 0.653`) · `P95 55.0 ms` | **Mean `30.5 ms` (`RTF 0.382`) · `P95 32.5 ms`** | **`1.71×` faster** |
 | **Duplex Protocol Errors** | `0` | **`0`** | **Lossless** |
 | **ASR Round-Trip Fidelity** | Baseline | **100% character-for-character identical (`Qwen3-ASR-0.6B`)** | **Lossless** |
 

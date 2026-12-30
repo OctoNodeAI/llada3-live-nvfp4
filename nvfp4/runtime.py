@@ -283,44 +283,47 @@ def load_talker_nvfp4(
     is_offline_nvfp4 = (tdir / "hf_quant_config.json").exists()
 
     if is_offline_nvfp4:
-        # Load pre-quantized NVFP4 safetensors directly
+        # Load pre-quantized NVFP4 safetensors directly and share GPU NVFP4Linear across all Talker stages
         raw_sd = load_file(str(tdir / "model.safetensors"), device="cpu")
-        nvfp4_bases = {k[:-len(".weight_packed")] for k in raw_sd if k.endswith(".weight_packed")}
-        # Temporarily materialize via upstream loader using preserved tensors, then attach NVFP4Linear modules
+        nvfp4_bases = sorted(k[:-len(".weight_packed")] for k in raw_sd if k.endswith(".weight_packed"))
         talker = LLaDA3LiveTalker.from_pretrained(tdir)
 
-        def _attach_offline(mod: nn.Module, pred):
-            q_linears = nn.ModuleDict()
-            for base in sorted(nvfp4_bases):
-                if not pred(base):
-                    continue
-                packed = raw_sd[base + ".weight_packed"].to(device)
-                scale = raw_sd[base + ".weight_scale"].to(device)
-                gscale = raw_sd[base + ".weight_global_scale"].to(device)
-                q_linears[base.replace(".", "__")] = NVFP4Linear(packed, scale, gscale)
-                buf_key = base.replace(".", "__") + "__weight"
-                if buf_key in mod._buffers:
-                    del mod._buffers[buf_key]
-            mod._nvfp4_linears = q_linears
+        # Build NVFP4Linear modules once on GPU and index by both full key and stage-stripped key
+        shared_nvfp4 = {}
+        n_t, n_a = 0, 0
+        for base in nvfp4_bases:
+            packed = raw_sd[base + ".weight_packed"].to(device)
+            scale = raw_sd[base + ".weight_scale"].to(device)
+            gscale = raw_sd[base + ".weight_global_scale"].to(device)
+            qlin = NVFP4Linear(packed, scale, gscale)
+            shared_nvfp4[base.replace(".", "__")] = qlin
+            for pref in ("talker.", "mtp."):
+                if base.startswith(pref):
+                    shared_nvfp4[base[len(pref):].replace(".", "__")] = qlin
+            if base.startswith("talker.model.layers."):
+                n_t += 1
+            else:
+                n_a += 1
+
+        for stage in talker.rt.stages.values():
+            mod = stage.module
+            # Drop any raw packed/scale buffers that LLaDA3LiveTalker registered on stage modules
+            for bname in list(mod._buffers.keys()):
+                if bname.endswith(("__weight_packed", "__weight_scale", "__weight_global_scale")):
+                    del mod._buffers[bname]
+            mod._nvfp4_map = shared_nvfp4
             orig_linear = mod.linear
 
-            def patched_linear(x, name, bias=False):
-                key = name.replace(".", "__")
-                if key in mod._nvfp4_linears and not bias:
-                    return mod._nvfp4_linears[key](x)
-                return orig_linear(x, name, bias=bias)
+            def _make_patched(m, orig_fn):
+                def patched_linear(x, name, bias=False):
+                    key = name.replace(".", "__")
+                    qlin = m._nvfp4_map.get(key)
+                    if qlin is not None and not bias:
+                        return qlin(x)
+                    return orig_fn(x, name, bias=bias)
+                return patched_linear
 
-            mod.linear = patched_linear
-            return len(q_linears)
-
-        n_t = _attach_offline(talker.rt.stages["talker"].module, lambda n: n.startswith("model.layers."))
-        n_a = _attach_offline(
-            talker.rt.stages["acoustic"].module,
-            lambda n: ("shared." in n or "residual." in n)
-            and "speech_decoder" not in n
-            and "head" not in n
-            and "embedding" not in n,
-        )
+            mod.linear = _make_patched(mod, orig_linear)
         del raw_sd
     else:
         talker = LLaDA3LiveTalker.from_pretrained(tdir)
